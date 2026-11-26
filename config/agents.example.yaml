@@ -1,0 +1,18 @@
+brain:
+  provider: "google"
+  model: "gemini-2.5-flash"
+  api_key_env: "GEMINI_API_KEY"
+
+agents:
+  - name: "claude-code"
+    description: "Expert en architecture, raisonnement complexe et conception logicielle."
+    launch_cmd: "claude"
+    context_file: "CLAUDE.md"
+  - name: "codex"
+    description: "Expert en écriture de code dense, optimisation et tâches isolées."
+    launch_cmd: "codex"
+    context_file: "AGENTS.md"
+  - name: "opencode"
+    description: "Agent polyvalent multi-provider pour l'exécution et l'intégration."
+    launch_cmd: "opencode"
+    context_file: "AGENTS.md"

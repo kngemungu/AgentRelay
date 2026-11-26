@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AgentRelay Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen p-8">
+    <div class="max-w-4xl mx-auto">
+        <header class="flex justify-between items-center mb-8 border-b border-slate-800 pb-4">
+            <div>
+                <h1 class="text-3xl font-bold bg-gradient-to-r from-indigo-400 to-cyan-400 bg-clip-text text-transparent">AgentRelay Dashboard</h1>
+                <p class="text-slate-400 text-sm">Orchestration des agents de développement</p>
+            </div>
+            <div id="status-badge" class="px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">En attente</div>
+        </header>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+            <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+                <h2 class="text-xs uppercase tracking-wider text-slate-400 mb-2">Objectif Actuel</h2>
+                <p id="current-goal" class="text-lg font-medium text-indigo-200">Aucun objectif défini</p>
+            </div>
+            <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+                <h2 class="text-xs uppercase tracking-wider text-slate-400 mb-2">Agent Actif</h2>
+                <p id="active-agent" class="text-lg font-medium text-cyan-200">-</p>
+            </div>
+            <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+                <h2 class="text-xs uppercase tracking-wider text-slate-400 mb-2">Étape</h2>
+                <p id="current-step" class="text-lg font-medium text-emerald-200">0</p>
+            </div>
+        </div>
+
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-6 mb-8">
+            <h2 class="text-lg font-semibold mb-4 text-slate-200">Contrôles de Session</h2>
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm text-slate-400 mb-1">Nouvel Objectif :</label>
+                    <div class="flex gap-2">
+                        <input id="goal-input" type="text" placeholder="Ex: Ajouter l'authentification JWT..." class="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-4 py-2 text-slate-100 focus:outline-none focus:border-indigo-500">
+                        <button onclick="startSession()" class="bg-indigo-600 hover:bg-indigo-500 text-white px-5 py-2 rounded-lg font-medium transition">Démarrer</button>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm text-slate-400 mb-1">Sortie de l'agent actuel / Étape suivante :</label>
+                    <div class="flex gap-2">
+                        <input id="output-input" type="text" placeholder="Ex: Architecture validée, passage au code..." class="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-4 py-2 text-slate-100 focus:outline-none focus:border-cyan-500">
+                        <button onclick="nextStep()" class="bg-cyan-600 hover:bg-cyan-500 text-white px-5 py-2 rounded-lg font-medium transition">Suivant</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-6">
+            <h2 class="text-lg font-semibold mb-4 text-slate-200">Historique des Bascules</h2>
+            <div id="history-list" class="space-y-3">
+                <p class="text-slate-500 text-sm">Aucun historique pour le moment.</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API = "http://127.0.0.1:8000/api";
+
+        async function fetchStatus() {
+            try {
+                const res = await fetch(`${API}/status`);
+                if (res.ok) {
+                    const data = await res.json();
+                    document.getElementById("current-goal").innerText = data.goal || "Aucun";
+                    document.getElementById("active-agent").innerText = data.current_agent || "-";
+                    document.getElementById("current-step").innerText = data.step || "0";
+                    document.getElementById("status-badge").innerText = "Actif";
+                }
+            } catch (e) {
+                console.log("Serveur non démarré ou injoignable.");
+            }
+        }
+
+        async function fetchHistory() {
+            try {
+                const res = await fetch(`${API}/history`);
+                if (res.ok) {
+                    const history = await res.json();
+                    const list = document.getElementById("history-list");
+                    if (history.length === 0) {
+                        list.innerHTML = '<p class="text-slate-500 text-sm">Aucun historique pour le moment.</p>';
+                        return;
+                    }
+                    list.innerHTML = history.reverse().map(h => `
+                        <div class="bg-slate-950 border border-slate-800/60 p-4 rounded-lg">
+                            <div class="flex justify-between text-xs text-slate-400 mb-1">
+                                <span class="text-indigo-400 font-semibold">Étape ${h.step} : ${h.agent}</span>
+                                <span>${h.decision.next_agent} pris en relais</span>
+                            </div>
+                            <p class="text-sm text-slate-300"><strong>Sortie :</strong> ${h.output}</p>
+                            <p class="text-xs text-slate-500 mt-1"><strong>Raison :</strong> ${h.decision.reason}</p>
+                        </div>
+                    `).join('');
+                }
+            } catch (e) {
+                console.log("Erreur chargement historique.");
+            }
+        }
+
+        async function startSession() {
+            const goal = document.getElementById("goal-input").value;
+            if (!goal) return alert("Veuillez entrer un objectif !");
+            const res = await fetch(`${API}/start`, {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({goal})
+            });
+            if (res.ok) {
+                document.getElementById("goal-input").value = "";
+                fetchStatus();
+                fetchHistory();
+            }
+        }
+
+        async function nextStep() {
+            const output = document.getElementById("output-input").value;
+            if (!output) return alert("Veuillez entrer la sortie de l'agent !");
+            const res = await fetch(`${API}/next`, {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({output})
+            });
+            if (res.ok) {
+                document.getElementById("output-input").value = "";
+                fetchStatus();
+                fetchHistory();
+            } else {
+                alert("Erreur lors du passage à l'étape suivante.");
+            }
+        }
+
+        setInterval(() => {
+            fetchStatus();
+            fetchHistory();
+        }, 3000);
+
+        fetchStatus();
+        fetchHistory();
+    </script>
+</body>
+</html>
